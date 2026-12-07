@@ -91,6 +91,11 @@ describe('named allocation', () => {
     expect(a.find((x) => x.subject === 'Zoology')).toMatchObject({ option: 'Pure Science', replaces: ['Maths', 'Biology'] })
     expect(a.find((x) => x.subject === 'Business Maths')).toMatchObject({ option: 'Business Maths', replaces: ['Computer Application'] })
     expect(Object.values(p.hss['11']).map((c) => c.girls).sort()).toEqual([19, 5].sort())
+    // the school's own groups are kept, each tied to the stream that forms its sections
+    const mbId = p.allocations!.find((x) => x.subject === 'Tamil' && x.groupName === 'Maths-Biology')!.groupId
+    expect(p.hssParts!['11'].map((x) => [x.name, x.girls, x.groupId === mbId ? 'MB' : 'other'])).toEqual([
+      ['Maths-Biology', 10, 'MB'], ['Maths-Computer Science', 5, 'MB'], ['Pure Science', 4, 'MB'], ['Computer Application', 3, 'other'], ['Business Maths', 2, 'other'],
+    ])
 
     const data: SchoolData = { strength: p.strength, hss: p.hss, staff: p.staff!, genderSeparate: true, allocations: a, overrides: { daysPerWeek: 6, periodsPerDay: 8, subjectsByStandard: p.subjectsByStandard, hssGroups: p.hssGroups } }
     const r = analyse({ id: 't', name: 'Test', board: 'MATRIC' }, defaultRuleSet('MATRIC'), data)

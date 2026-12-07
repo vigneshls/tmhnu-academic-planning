@@ -1,5 +1,5 @@
 import { stageOf } from '../../engine/rules'
-import type { Allocation, Board, ComplianceEntry, GenderCount, HssGroup, RuleSet, SchoolProfile, Staff, SubjectAlloc } from '../../engine/types'
+import type { Allocation, Board, ComplianceEntry, GenderCount, HssGroup, HssPart, RuleSet, SchoolProfile, Staff, SubjectAlloc } from '../../engine/types'
 import { isSharedWord, makeMatcher, splitNames } from './names'
 import { ACTIVITY_RE, CARE_RE, applyStreams, scanStudentGroups, weekPeriodsOf } from './streams'
 import { parseFacultyRows, type Cell } from '../facultyExcel'
@@ -23,6 +23,7 @@ export interface WorkbookData {
   lunchAfterPeriod?: number
   strength: Record<string, GenderCount>
   hss: Record<string, Record<string, GenderCount>>
+  hssParts?: Record<string, HssPart[]>
   cwsn: Record<string, number>
   staff: Staff[] | null
   subjectsByStandard?: Record<string, SubjectAlloc[]>
@@ -319,6 +320,11 @@ export function parseWorkbook(sheets: { sheet: string; data: Cell[][] }[], defau
           if (!knownGroups.has(id) && c.boys + c.girls > 0) warn(SHEETS.students, `Group "${gname}" has no subject periods; its students will form sections but no teacher demand.`, row, 'Group')
           const cur = out.hss[std]?.[id] ?? { boys: 0, girls: 0 }
           out.hss[std] = { ...(out.hss[std] ?? {}), [id]: { boys: cur.boys + c.boys, girls: cur.girls + c.girls } }
+          // keep the group as the school wrote it (Maths-Computer Science, Business Maths…), tied to its stream
+          const parts = (out.hssParts ??= {})[std] ??= []
+          const same = parts.find((x) => k(x.name) === k(gname))
+          if (same) { same.boys += c.boys; same.girls += c.girls }
+          else parts.push({ name: gname.slice(0, 60), groupId: id, boys: c.boys, girls: c.girls })
           if (!knownGroups.has(id) && c.boys + c.girls > 0 && !out.hssGroups) out.hssGroups = [...base.hssGroups]
           if (!knownGroups.has(id) && c.boys + c.girls > 0) { out.hssGroups!.push({ id, name: gname.slice(0, 40), subjects: [] }); knownGroups.add(id) }
         } else {

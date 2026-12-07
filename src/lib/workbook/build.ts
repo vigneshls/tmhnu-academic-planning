@@ -139,11 +139,16 @@ export async function buildWorkbook(Excel: ExcelJS, o: BuildOptions): Promise<Ar
     const c = d?.strength[std]
     sw.addRow([classLabel(std), '', c ? c.boys : '', c ? c.girls : '', d?.cwsn?.[std] ?? ''])
   }
-  for (const std of ['11', '12'])
-    for (const g of groups) {
-      const c = d?.hss[std]?.[g.id]
-      sw.addRow([classLabel(std), g.name, c ? c.boys : '', c ? c.girls : '', ''])
-    }
+  for (const std of ['11', '12']) {
+    // the school's own groups (Maths-Computer Science, Business Maths…) when known, else one row per stream
+    const parts = d?.hssParts?.[std]
+    if (parts?.length) for (const pt of parts) sw.addRow([classLabel(std), pt.name, pt.boys, pt.girls, ''])
+    else
+      for (const g of groups) {
+        const c = d?.hss[std]?.[g.id]
+        sw.addRow([classLabel(std), g.name, c ? c.boys : '', c ? c.girls : '', ''])
+      }
+  }
   for (let i = 0; i < 6; i++) sw.addRow(['', '', '', '', ''])
   sw.eachRow((r, n) => {
     if (n === 1) return

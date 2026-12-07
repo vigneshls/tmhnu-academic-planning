@@ -30,6 +30,7 @@ function buildNext(cur: SchoolData, p: WorkbookData): SchoolData {
     ...cur,
     strength: p.strength,
     hss: p.hss,
+    hssParts: p.hssParts,
     cwsn: p.cwsn,
     staff: p.staff ?? cur.staff,
     genderSeparate: p.genderSeparate ?? cur.genderSeparate,

@@ -165,6 +165,8 @@ export interface Allocation {
 }
 
 /** Electives taught at the same time to different students of one section */
+export interface HssPart { name: string; groupId: string; boys: number; girls: number }
+
 /** Section strengths typed by the user (Manual); absent = Auto (even split within the section limit) */
 export interface SectionPlan { boys?: number[]; girls?: number[]; mixed?: number[] }
 
@@ -190,6 +192,9 @@ export interface SchoolData {
   staff: Staff[]
   /** Separate boys/girls sections from Class 6 upward */
   genderSeparate: boolean
+  /** Class 11–12 groups exactly as the school lists them (e.g. Maths-Computer Science, Business Maths), each tied to the
+   *  stream that forms its sections (groupId). The stream's strength in `hss` is the sum of its groups. */
+  hssParts?: Record<string, HssPart[]>
   /** Manual section strengths per class, key "std|groupId" (absent = Auto) */
   sectionPlan?: Record<string, SectionPlan>
   timetable?: TimetableResult

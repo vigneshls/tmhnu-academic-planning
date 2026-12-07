@@ -1,5 +1,6 @@
 import { stageOf } from '../../engine/rules'
 import { partsOf, planClass, planKey, planMismatch } from '../../engine/sectionPlan'
+import { Fragment } from 'react'
 import type { GenderCount, RuleSet, SchoolData, Section, SectionPlan } from '../../engine/types'
 import { STANDARDS } from '../../engine/types'
 
@@ -104,6 +105,13 @@ export default function StrengthTab({ rules, data, sections, onChange }: { rules
   const get = (std: string) => data.strength[std] ?? { boys: 0, girls: 0 }
   const setStd = (std: string, c: GenderCount) => onChange({ ...data, strength: { ...data.strength, [std]: c } })
   const setHss = (std: string, gid: string, c: GenderCount) => onChange({ ...data, hss: { ...data.hss, [std]: { ...(data.hss[std] ?? {}), [gid]: c } } })
+  /** Edit one of the school's Class 11–12 groups; its stream's count is the sum of the stream's groups */
+  const setPart = (std: string, idx: number, c: GenderCount) => {
+    const parts = (data.hssParts?.[std] ?? []).map((pt, i) => (i === idx ? { ...pt, ...c } : pt))
+    const sums: Record<string, GenderCount> = {}
+    for (const pt of parts) { const cur = sums[pt.groupId] ?? { boys: 0, girls: 0 }; sums[pt.groupId] = { boys: cur.boys + pt.boys, girls: cur.girls + pt.girls } }
+    onChange({ ...data, hssParts: { ...(data.hssParts ?? {}), [std]: parts }, hss: { ...data.hss, [std]: { ...(data.hss[std] ?? {}), ...sums } } })
+  }
 
   const primary = STANDARDS.filter((s) => s === 'PREKG' || s === 'LKG' || s === 'UKG' || (Number(s) >= 1 && Number(s) <= 5))
   const middle = STANDARDS.filter((s) => Number(s) >= 6 && Number(s) <= 10)
@@ -191,17 +199,49 @@ export default function StrengthTab({ rules, data, sections, onChange }: { rules
             <tr><th className={th}>Standard</th><th className={th}>Group</th><th className={`${th} text-right`}>Boys</th><th className={`${th} text-right`}>Girls</th><th className={`${th} text-right`}>Total</th><th className={`${th} text-right`}>Sections</th><th className={th}>Sections (Auto / Manual)</th></tr>
           </thead>
           <tbody>
-            {hssRows.map(({ std, g, c }, i) => (
-              <tr key={std + g.id} className={`border-t ${i > 0 && hssRows[i - 1].std !== std ? 'border-slate-300' : 'border-slate-100'}`}>
-                <td className={`${td} font-medium`}>{i === 0 || hssRows[i - 1].std !== std ? `Class ${std}` : ''}</td>
-                <td className={td}>{g.name}</td>
-                <td className={`${td} text-right`}><input aria-label={`Class ${std} ${g.name} boys`} type="number" min={0} className={input} value={c.boys} onChange={(e) => setHss(std, g.id, { ...c, boys: num(e.target.value) })} /></td>
-                <td className={`${td} text-right`}><input aria-label={`Class ${std} ${g.name} girls`} type="number" min={0} className={input} value={c.girls} onChange={(e) => setHss(std, g.id, { ...c, girls: num(e.target.value) })} /></td>
-                <td className={`${td} text-right`}>{c.boys + c.girls}</td>
-                <td className={`${td} text-right font-semibold`}>{secsOf(std, g.id).length}</td>
-                <td className={td}><SecCell std={std} groupId={g.id} c={c} cap={rules.sectionCap.HSS} secs={secsOf(std, g.id)} data={data} onChange={onChange} /></td>
-              </tr>
-            ))}
+            {['11', '12'].map((std) => {
+              const parts = data.hssParts?.[std] ?? []
+              const streams = rules.hssGroups.filter((g) => parts.some((pt) => pt.groupId === g.id) || (data.hss[std]?.[g.id]?.boys ?? 0) + (data.hss[std]?.[g.id]?.girls ?? 0) > 0 || !parts.length)
+              const clsTotal = streams.reduce((a, g) => a + (data.hss[std]?.[g.id]?.boys ?? 0) + (data.hss[std]?.[g.id]?.girls ?? 0), 0)
+              return streams.map((g, gi) => {
+                const c = data.hss[std]?.[g.id] ?? { boys: 0, girls: 0 }
+                const mine = parts.map((pt, idx) => ({ pt, idx })).filter((x) => x.pt.groupId === g.id)
+                // a stream made of the school's own groups: its count is their sum, edited group by group
+                const fromParts = mine.length > 0
+                return (
+                  <Fragment key={std + g.id}>
+                    <tr className={`border-t ${gi === 0 ? 'border-slate-300' : 'border-slate-100'}`}>
+                      <td className={`${td} font-medium`}>{gi === 0 ? <>Class {std}<div className="text-xs font-normal text-slate-500">{clsTotal} students</div></> : ''}</td>
+                      <td className={td}><span className="font-medium">{g.name}</span>{fromParts && mine.length > 1 && <span className="ml-1 text-xs text-slate-500">stream (sections are formed for these groups together)</span>}</td>
+                      {fromParts ? (
+                        <>
+                          <td className={`${td} text-right text-slate-600`}>{c.boys}</td>
+                          <td className={`${td} text-right text-slate-600`}>{c.girls}</td>
+                        </>
+                      ) : (
+                        <>
+                          <td className={`${td} text-right`}><input aria-label={`Class ${std} ${g.name} boys`} type="number" min={0} className={input} value={c.boys} onChange={(e) => setHss(std, g.id, { ...c, boys: num(e.target.value) })} /></td>
+                          <td className={`${td} text-right`}><input aria-label={`Class ${std} ${g.name} girls`} type="number" min={0} className={input} value={c.girls} onChange={(e) => setHss(std, g.id, { ...c, girls: num(e.target.value) })} /></td>
+                        </>
+                      )}
+                      <td className={`${td} text-right font-semibold`}>{c.boys + c.girls}</td>
+                      <td className={`${td} text-right font-semibold`}>{secsOf(std, g.id).length}</td>
+                      <td className={td}><SecCell std={std} groupId={g.id} c={c} cap={rules.sectionCap.HSS} secs={secsOf(std, g.id)} data={data} onChange={onChange} /></td>
+                    </tr>
+                    {fromParts && mine.map(({ pt, idx }) => (
+                      <tr key={pt.name} className="border-t border-slate-50 bg-slate-50/40">
+                        <td />
+                        <td className={`${td} pl-8 text-slate-700`}>↳ {pt.name}</td>
+                        <td className={`${td} text-right`}><input aria-label={`Class ${std} ${pt.name} boys`} type="number" min={0} className={input} value={pt.boys} onChange={(e) => setPart(std, idx, { boys: num(e.target.value), girls: pt.girls })} /></td>
+                        <td className={`${td} text-right`}><input aria-label={`Class ${std} ${pt.name} girls`} type="number" min={0} className={input} value={pt.girls} onChange={(e) => setPart(std, idx, { boys: pt.boys, girls: num(e.target.value) })} /></td>
+                        <td className={`${td} text-right text-slate-600`}>{pt.boys + pt.girls}</td>
+                        <td /><td />
+                      </tr>
+                    ))}
+                  </Fragment>
+                )
+              })
+            })}
             <tr className="border-t border-slate-200 bg-slate-50 font-semibold">
               <td className={td} colSpan={2}>Total</td>
               <td className={`${td} text-right`}>{hssRows.reduce((a, r) => a + r.c.boys, 0)}</td>
